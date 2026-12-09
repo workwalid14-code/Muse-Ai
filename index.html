@@ -14,8 +14,6 @@
   .shake { animation: shake .8s ease 2; transform-origin: 50% 10%; }
   .fade-in { animation: fadeIn .35s ease both; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  @keyframes glow { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); } 50% { box-shadow: 0 0 22px 4px rgba(239,68,68,.75); } }
-  .glow-red { animation: glow 1.4s infinite; }
   @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.06); } 100% { transform: scale(1); } }
   .pop { animation: pop .8s ease 3; }
   #ring { transition: stroke-dashoffset .25s linear; }
@@ -93,11 +91,6 @@
       <p class="mt-8 text-center text-xs text-slate-400">Your data is private — only you can see it.</p>
     </div>
   </div>
-</div>
-
-<!-- ===== Global overdue alert banner (visible on every tab) ===== -->
-<div id="overdueBanner" class="hidden sticky top-0 z-40 bg-red-600 text-white text-center py-3 px-4 font-semibold glow-red">
-  🚨 <span id="overdueText"></span> <button onclick="showTab('targets')" class="underline ml-2">View</button>
 </div>
 
 <!-- ===== Header ===== -->
@@ -599,6 +592,14 @@ renderCal();
 
 /* ================= 3. Targets & overdue alerts ================= */
 let targets = load('ffl_targets', []);
+let missed = load('ffl_missed', []); // one notification per target whose time ran out: {id, title, due, at}
+let missedOff = load('ffl_missed_off', []); // target ids whose missed notification was dismissed
+function noteMissed(t) { // target's time just ended — add its notification once (bell + system, if allowed)
+  if (missed.some(m => m.id === t.id) || missedOff.includes(t.id)) return;
+  missed.push({ id: t.id, title: t.title, due: t.due, at: Date.now() });
+  save('ffl_missed', missed); refreshBell();
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('FocusForge & Flow', { body: 'তোমার ‘' + t.title + '’ টার্গেটটি সেট হয়নি।', tag: 'ffl-missed-' + t.id }); } catch (e) {}
+}
 let lastSig = '';
 const isOverdue = (t) => !t.done && t.due < Date.now();
 
@@ -611,15 +612,13 @@ function timeLeft(t) {
 function renderTargets() {
   const sorted = [...targets].sort((a, b) => a.done - b.done || a.due - b.due);
   $('#targetList').innerHTML = sorted.length ? sorted.map(t => {
-    const od = isOverdue(t);
-    return `<div class="rounded-xl p-4 border ${od ? 'bg-red-50 dark:bg-red-950/50 border-red-500 glow-red' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'} shadow">
-      ${od ? '<div class="mb-2 rounded-lg bg-red-600 text-white font-bold px-3 py-2">🚨 Task Overdue! Your work is not done yet.</div>' : ''}
+    return `<div class="rounded-xl p-4 border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow">
       <div class="flex items-start gap-3">
         <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleT('${t.id}')" class="mt-1.5 w-5 h-5 accent-emerald-500" aria-label="Mark completed">
         <div class="flex-1 min-w-0">
           <div class="font-semibold break-words ${t.done ? 'line-through opacity-50' : ''}">${esc(t.title)}</div>
           <div class="text-xs text-slate-500">Due ${new Date(t.due).toLocaleString()}</div>
-          <div data-id="${t.id}" class="cd text-sm mt-1 ${od ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-indigo-600 dark:text-indigo-400'}">${t.done ? '✅ Completed' : timeLeft(t)}</div>
+          <div data-id="${t.id}" class="cd text-sm mt-1 text-indigo-600 dark:text-indigo-400">${t.done ? '✅ Completed' : timeLeft(t)}</div>
         </div>
         <button onclick="delT('${t.id}')" class="text-slate-400 hover:text-red-500" aria-label="Delete">🗑</button>
       </div></div>`;
@@ -628,9 +627,11 @@ function renderTargets() {
 function checkOverdue() {
   const sig = targets.map(t => t.id + (isOverdue(t) ? 1 : 0) + (t.done ? 1 : 0)).join();
   if (sig !== lastSig) { lastSig = sig; renderTargets(); }
-  const n = targets.filter(isOverdue).length;
-  $('#overdueBanner').classList.toggle('hidden', n === 0);
-  if (n) $('#overdueText').textContent = 'Task Overdue! Your work is not done yet. (' + n + ' task' + (n > 1 ? 's' : '') + ')';
+  targets.filter(isOverdue).forEach(noteMissed);
+  const kept = missed.filter(m => targets.some(t => t.id === m.id && !t.done));
+  if (kept.length !== missed.length) { missed = kept; save('ffl_missed', missed); refreshBell(); }
+  const keptOff = missedOff.filter(id => targets.some(t => t.id === id && !t.done));
+  if (keptOff.length !== missedOff.length) { missedOff = keptOff; save('ffl_missed_off', missedOff); }
   document.querySelectorAll('.cd').forEach(el => { const t = targets.find(x => x.id === el.dataset.id); if (t && !t.done) el.textContent = timeLeft(t); });
 }
 const persistT = () => { save('ffl_targets', targets); checkOverdue(); };
@@ -812,33 +813,39 @@ function bellData() {
   const pend = (todos[curDay] || []).filter(x => !x.done), ov = due.filter(x => !x.done);
   const prefix = curDay.slice(0, 7);
   const pl = Object.keys(plans).filter(k => k.startsWith(prefix) && k >= curDay && plans[k].trim()).sort();
-  return { pend, pl, ov };
+  return { pend, pl, ov, missed };
 }
 function refreshBell() {
-  const { pend, pl, ov } = bellData(), n = pend.length + pl.length + ov.length, b = $('#bellBadge');
+  const { pend, pl, ov, missed } = bellData(), n = pend.length + pl.length + ov.length + missed.length, b = $('#bellBadge');
   b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hidden', !n);
   const dl = (k) => { const [y, m, d] = k.split('-').map(Number); return k === curDay ? 'Today' : new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
   const row = 'block w-full text-left rounded-lg bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm';
   let h = '<h3 class="font-bold mb-2">🔔 Reminders</h3>';
   h += '<p class="text-xs font-semibold text-emerald-600 mt-2 mb-1">Today’s to-do</p>' + (pend.length ? pend.map(x => `<button data-go="todo" class="${row} mb-1">${esc(x.text)}</button>`).join('') : '<p class="text-sm text-slate-500">All done for today 🎉</p>');
   if (ov.length) h += '<p class="text-xs font-semibold text-red-600 mt-3 mb-1">Due work (expired)</p>' + ov.map(x => `<button data-go="todo" class="${row} mb-1"><b class="text-red-600">${fmtDate(x.date)}</b> · ${esc(x.text)}</button>`).join('');
+  if (missed.length) h += '<p class="text-xs font-semibold text-amber-600 mt-3 mb-1">🎯 Missed targets</p>' + missed.map(m => `<div class="mb-1 flex items-center gap-1"><button data-go="targets" class="flex-1 min-w-0 text-left rounded-lg bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm">তোমার ‘${esc(m.title)}’ টার্গেটটি সেট হয়নি।<span class="block text-xs text-slate-500">Due ${new Date(m.due).toLocaleString()}</span></button><button data-clear-missed="${m.id}" class="shrink-0 w-7 h-7 rounded-full text-slate-400 hover:text-red-500 text-lg leading-none" aria-label="Dismiss notification">×</button></div>`).join('');
   h += '<p class="text-xs font-semibold text-indigo-500 mt-3 mb-1">Plans this month</p>' + (pl.length ? pl.map(k => `<button data-k="${k}" class="${row} mb-1"><b>${dl(k)}</b> · ${esc(plans[k].slice(0, 90))}</button>`).join('') : '<p class="text-sm text-slate-500">No upcoming plans this month.</p>');
   if ('Notification' in window && Notification.permission === 'default') h += '<button id="enNotif" class="mt-3 text-xs underline text-slate-500">Enable device notifications</button>';
   $('#bellPanel').innerHTML = h;
 }
 $('#bellBtn').onclick = (e) => { e.stopPropagation(); refreshBell(); $('#bellPanel').classList.toggle('hidden'); };
 $('#bellPanel').onclick = (e) => {
-  e.stopPropagation(); const el = e.target.closest('[data-go],[data-k],#enNotif'); if (!el) return;
+  e.stopPropagation(); const el = e.target.closest('[data-go],[data-k],[data-clear-missed],#enNotif'); if (!el) return;
   if (el.id === 'enNotif') { try { Notification.requestPermission().then(refreshBell); } catch (x) {} return; }
+  if (el.dataset.clearMissed) { missed = missed.filter(m => m.id !== el.dataset.clearMissed); if (!missedOff.includes(el.dataset.clearMissed)) missedOff.push(el.dataset.clearMissed); save('ffl_missed', missed); save('ffl_missed_off', missedOff); refreshBell(); return; }
   $('#bellPanel').classList.add('hidden');
-  if (el.dataset.go) showTab('todo');
+  if (el.dataset.go) showTab(el.dataset.go);
   else { showTab('calendar'); openDay(el.dataset.k); }
 };
 document.addEventListener('click', () => $('#bellPanel').classList.add('hidden'));
 function nudgeBell() { // periodic reminder: shake the bell (+ system notification if allowed)
-  const { pend, pl, ov } = bellData(); if (!pend.length && !pl.length && !ov.length) return;
+  const { pend, pl, ov, missed } = bellData(); if (!pend.length && !pl.length && !ov.length && !missed.length) return;
   const ic = $('#bellIcon'); ic.classList.remove('shake'); void ic.offsetWidth; ic.classList.add('shake');
-  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('FocusForge & Flow', { body: pend.length + ' to-do left today · ' + pl.length + ' plan day(s) this month' }); } catch (e) {}
+  const bits = [];
+  if (pend.length) bits.push(pend.length + ' to-do left today');
+  if (pl.length) bits.push(pl.length + ' plan day(s) this month');
+  if (missed.length) bits.push(missed.length + ' missed target(s)');
+  try { if ('Notification' in window && Notification.permission === 'granted' && bits.length) new Notification('FocusForge & Flow', { body: bits.join(' · ') }); } catch (e) {}
 }
 setInterval(nudgeBell, 30 * 60 * 1000); setTimeout(nudgeBell, 1500);
 
@@ -904,7 +911,7 @@ try {
   // ===== Cloud Firestore sync (one doc per user: users/{uid}/state/main) =====
   // The app keeps all planner data in localStorage under these keys; the
   // cloud doc stores the same keys with the exact strings localStorage holds.
-  const FF_KEYS = ['ffl_dark', 'ffl_due', 'ffl_hist', 'ffl_plans', 'ffl_presets', 'ffl_recent', 'ffl_targets', 'ffl_todos', 'ffl_belief', 'ffl_marks'];
+  const FF_KEYS = ['ffl_dark', 'ffl_due', 'ffl_hist', 'ffl_plans', 'ffl_presets', 'ffl_recent', 'ffl_targets', 'ffl_todos', 'ffl_belief', 'ffl_marks', 'ffl_missed', 'ffl_missed_off'];
 
   function setAuthStatus(msg) {
     if (authStatus) authStatus.textContent = msg || '';
@@ -952,6 +959,8 @@ try {
     try { const v = parsed('ffl_due'); if (v !== undefined) due = v; } catch (e) {}
     try { const v = parsed('ffl_belief'); if (v !== undefined) belief = v; } catch (e) {}
     try { const v = parsed('ffl_marks'); if (v !== undefined) marks = v; } catch (e) {}
+    try { const v = parsed('ffl_missed'); if (v !== undefined) missed = v; } catch (e) {}
+    try { const v = parsed('ffl_missed_off'); if (v !== undefined) missedOff = v; } catch (e) {}
     try { applyTheme(); } catch (e) {}
     try { renderPresets(); } catch (e) {}
     try { renderCal(); } catch (e) {}
