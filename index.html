@@ -142,15 +142,8 @@
         <button id="stopAlarm" class="hidden mt-5 px-6 py-2 rounded-full bg-red-600 text-white font-semibold animate-pulse">🔕 Stop alarm</button>
         <div class="w-full h-1.5 rounded bg-slate-200 dark:bg-neutral-800 mt-6 overflow-hidden"><div id="runBar" class="h-full bg-emerald-500 transition-[width] duration-300" style="width:100%"></div></div>
       </div>
-      <!-- Qur’an verse / Hadith card: sits between the time picker and the presets -->
-      <div class="rounded-2xl bg-emerald-700 text-white p-4 mt-4 min-h-[14rem] flex flex-col justify-center">
-        <div id="verseBox" class="transition-opacity duration-500 text-center">
-          <span id="verseTag" class="inline-block text-[10px] uppercase tracking-widest bg-white/20 rounded-full px-2 py-0.5 mb-2"></span>
-          <p id="verseAr" dir="rtl" lang="ar" class="text-2xl leading-loose" style="font-family:'Amiri','Scheherazade New','Noto Naskh Arabic',serif"></p>
-          <p id="verseEn" class="mt-2 text-sm leading-snug"></p>
-          <p id="verseRef" class="mt-2 text-xs opacity-80"></p>
-        </div>
-      </div>
+      <!-- Belief & daily verse card (rendered by renderBelief) — replaces the old verse/hadith card -->
+      <div id="beliefCard" class="rounded-2xl bg-slate-50 dark:bg-neutral-800 shadow border border-slate-200 dark:border-neutral-700 p-4 mt-4"></div>
       <!-- Presets -->
       <div id="presets" class="grid grid-cols-3 gap-3 mt-5"></div>
       <div id="addRow" class="hidden gap-2 mt-3">
@@ -165,8 +158,6 @@
       </div>
     </div>
 
-    <!-- Belief & daily verse card (rendered by renderBelief) -->
-    <div id="beliefCard" class="rounded-3xl bg-white dark:bg-neutral-900 shadow border border-slate-200 dark:border-neutral-800 p-5 mt-4"></div>
 
     <div class="text-center mt-3 text-xs text-slate-500"><button id="testAlarm" class="underline">🔔 Test alarm &amp; notification</button><p class="mt-1">For alerts with the screen off: allow notifications and keep this tab open.</p></div>
   </div>
@@ -458,126 +449,6 @@ $('#testAlarm').onclick = () => { audio(); requestNotif(); chime(); notifyDone('
 $('#playBtn').onclick = startT;
 $('#resetBtn').onclick = resetT;
 
-const VERSES = [
-["فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا","For indeed, with hardship comes ease. Indeed, with hardship comes ease.","Surah Ash-Sharh 94:5–6"],
-["لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا","Allah does not burden a soul beyond what it can bear.","Surah Al-Baqarah 2:286"],
-["وَقُل رَّبِّ زِدْنِي عِلْمًا","And say: My Lord, increase me in knowledge.","Surah Ta-Ha 20:114"],
-["فَاذْكُرُونِي أَذْكُرْكُمْ","So remember Me; I will remember you.","Surah Al-Baqarah 2:152"],
-["إِنَّ اللَّهَ مَعَ الصَّابِرِينَ","Indeed, Allah is with the patient.","Surah Al-Baqarah 2:153"],
-["وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ","And whoever relies upon Allah, He is sufficient for him.","Surah At-Talaq 65:3"],
-["وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَأَنتُمُ الْأَعْلَوْنَ إِن كُنتُم مُّؤْمِنِينَ","Do not weaken and do not grieve, for you will be superior if you are believers.","Surah Al-Imran 3:139"],
-["فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ","And when you have decided, then rely upon Allah. Indeed, Allah loves those who rely upon Him.","Surah Al-Imran 3:159"],
-["إِنَّ اللَّهَ لَا يُغَيِّرُ مَا بِقَوْمٍ حَتَّىٰ يُغَيِّرُوا مَا بِأَنفُسِهِمْ","Indeed, Allah will not change the condition of a people until they change what is within themselves.","Surah Ar-Ra’d 13:11"],
-["وَأَن لَّيْسَ لِلْإِنسَانِ إِلَّا مَا سَعَىٰ","And that man will have only what he strives for.","Surah An-Najm 53:39"],
-["وَقُولُوا لِلنَّاسِ حُسْنًا","And speak to people good words.","Surah Al-Baqarah 2:83"],
-["هَلْ يَسْتَوِي الَّذِينَ يَعْلَمُونَ وَالَّذِينَ لَا يَعْلَمُونَ","Are those who know equal to those who do not know?","Surah Az-Zumar 39:9"],
-["يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ","Allah will raise those who believe among you, and those who were given knowledge, by degrees.","Surah Al-Mujadila 58:11"],
-["وَلَا تَيْأَسُوا مِن رَّوْحِ اللَّهِ","And do not despair of relief from Allah.","Surah Yusuf 12:87"],
-["لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ","Do not despair of the mercy of Allah.","Surah Az-Zumar 39:53"],
-["فَاسْتَبِقُوا الْخَيْرَاتِ","So race to all that is good.","Surah Al-Baqarah 2:148"],
-["وَسَارِعُوا إِلَىٰ مَغْفِرَةٍ مِّن رَّبِّكُمْ","And hasten to forgiveness from your Lord.","Surah Al-Imran 3:133"],
-["وَاصْبِرْ فَإِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ","And be patient, for indeed Allah does not let the reward of those who do good be lost.","Surah Hud 11:115"],
-["وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا","And those who strive for Us, We will surely guide them to Our ways.","Surah Al-Ankabut 29:69"],
-["وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ","And seek help through patience and prayer.","Surah Al-Baqarah 2:45"],
-["فَاصْبِرْ صَبْرًا جَمِيلًا","So be patient with beautiful patience.","Surah Al-Ma’arij 70:5"],
-["وَعَسَىٰ أَن تَكْرَهُوا شَيْئًا وَهُوَ خَيْرٌ لَّكُمْ","Perhaps you dislike something while it is good for you.","Surah Al-Baqarah 2:216"],
-["وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا","And whoever fears Allah, He will make for him a way out.","Surah At-Talaq 65:2"],
-["وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ","And your Lord is going to give you, and you will be satisfied.","Surah Ad-Duha 93:5"],
-["مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ","Your Lord has not abandoned you, nor has He detested you.","Surah Ad-Duha 93:3"],
-["وَلَلْآخِرَةُ خَيْرٌ لَّكَ مِنَ الْأُولَىٰ","And the Hereafter is better for you than the first life.","Surah Ad-Duha 93:4"],
-["أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ","Surely, in the remembrance of Allah do hearts find rest.","Surah Ar-Ra’d 13:28"],
-["وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ","And He is with you wherever you are.","Surah Al-Hadid 57:4"],
-["إِنَّ رَحْمَتَ اللَّهِ قَرِيبٌ مِّنَ الْمُحْسِنِينَ","Indeed, the mercy of Allah is near to the doers of good.","Surah Al-A’raf 7:56"],
-["ادْعُونِي أَسْتَجِبْ لَكُمْ","Call upon Me; I will respond to you.","Surah Ghafir 40:60"],
-["وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ","And when My servants ask you about Me, indeed I am near.","Surah Al-Baqarah 2:186"],
-["وَاللَّهُ يُحِبُّ الصَّابِرِينَ","And Allah loves the steadfast.","Surah Al-Imran 3:146"],
-["إِنَّ اللَّهَ يُحِبُّ التَّوَّابِينَ وَيُحِبُّ الْمُتَطَهِّرِينَ","Indeed, Allah loves those who repent and loves those who purify themselves.","Surah Al-Baqarah 2:222"],
-["وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ","And my success is only through Allah.","Surah Hud 11:88"],
-["رَبِّ اشْرَحْ لِي صَدْرِي ۝ وَيَسِّرْ لِي أَمْرِي","My Lord, expand my chest for me, and ease my task for me.","Surah Ta-Ha 20:25–26"],
-["رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ","Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.","Surah Al-Baqarah 2:201"],
-["حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ","Allah is sufficient for us, and He is the best disposer of affairs.","Surah Al-Imran 3:173"],
-["وَأَحْسِن كَمَا أَحْسَنَ اللَّهُ إِلَيْكَ","And do good as Allah has done good to you.","Surah Al-Qasas 28:77"],
-["إِنَّ اللَّهَ يَأْمُرُ بِالْعَدْلِ وَالْإِحْسَانِ","Indeed, Allah commands justice and excellence.","Surah An-Nahl 16:90"],
-["وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَىٰ","And cooperate in righteousness and piety.","Surah Al-Ma’idah 5:2"],
-["وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ وَرَسُولُهُ وَالْمُؤْمِنُونَ","And say: Act, for Allah will see your deeds, and so will His Messenger and the believers.","Surah At-Tawbah 9:105"],
-["فَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُ","So whoever does an atom’s weight of good will see it.","Surah Az-Zalzalah 99:7"],
-["إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ","Except those who believe, do righteous deeds, and advise each other to truth and to patience.","Surah Al-Asr 103:3"],
-["اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ","Read in the name of your Lord who created.","Surah Al-Alaq 96:1"],
-["عَلَّمَ الْإِنسَانَ مَا لَمْ يَعْلَمْ","He taught man that which he did not know.","Surah Al-Alaq 96:5"],
-["وَفَوْقَ كُلِّ ذِي عِلْمٍ عَلِيمٌ","And above every possessor of knowledge is one more knowing.","Surah Yusuf 12:76"],
-["وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ","And We have certainly made the Quran easy for remembrance, so is there anyone who will remember?","Surah Al-Qamar 54:17"],
-["لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ","If you are grateful, I will surely increase you.","Surah Ibrahim 14:7"],
-["إِنَّ اللَّهَ يُحِبُّ الْمُحْسِنِينَ","Indeed, Allah loves the doers of good.","Surah Al-Baqarah 2:195"],
-["وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ","And My mercy encompasses all things.","Surah Al-A’raf 7:156"]
-];
-
-const HADITH = [
-["Actions are judged by intentions, and each person will have what they intended.","Sahih al-Bukhari 1"],
-["Whoever believes in Allah and the Last Day, let him speak good or remain silent.","Sahih al-Bukhari 6018"],
-["None of you truly believes until he loves for his brother what he loves for himself.","Sahih al-Bukhari 13"],
-["The best among you are those who learn the Quran and teach it.","Sahih al-Bukhari 5027"],
-["Whoever takes a path seeking knowledge, Allah will make easy for him a path to Paradise.","Sahih Muslim 2699"],
-["The strong believer is better and more beloved to Allah than the weak believer, while there is good in both. Strive for what benefits you, seek Allah’s help, and do not give up.","Sahih Muslim 2664"],
-["There are two blessings that many people lose out on: health and free time.","Sahih al-Bukhari 6412"],
-["The most beloved deeds to Allah are those done consistently, even if they are small.","Sahih al-Bukhari 6464"],
-["Make things easy and do not make them difficult; give glad tidings and do not drive people away.","Sahih al-Bukhari 69"],
-["Smiling in the face of your brother is charity.","Jami‘ at-Tirmidhi 1956"],
-["Righteousness is good character.","Sahih Muslim 2553"],
-["The believers with the most complete faith are those with the best character.","Jami‘ at-Tirmidhi 1162"],
-["Allah does not look at your appearances or your wealth, but He looks at your hearts and your deeds.","Sahih Muslim 2564"],
-["Whoever does not thank people has not thanked Allah.","Sunan Abi Dawud 4811"],
-["Whoever shows no mercy to others will be shown no mercy.","Sahih al-Bukhari 6013"],
-["A Muslim is the one from whose tongue and hand people are safe.","Sahih al-Bukhari 10"],
-["Charity does not decrease wealth.","Sahih Muslim 2588"],
-["The upper hand, the one that gives, is better than the lower hand, the one that receives.","Sahih al-Bukhari 1429"],
-["When a person dies, his deeds end except three: ongoing charity, knowledge that benefits, or a righteous child who prays for him.","Sahih Muslim 1631"],
-["Allah says: I am as My servant expects Me to be, and I am with him when he remembers Me.","Sahih al-Bukhari 7405"],
-["How wonderful is the affair of the believer: all of it is good. If ease comes he is grateful, and if hardship comes he is patient, and both are good for him.","Sahih Muslim 2999"],
-["Be mindful of Allah and He will protect you; be mindful of Allah and you will find Him before you.","Jami‘ at-Tirmidhi 2516"],
-["Leave what makes you doubt for what does not make you doubt.","Jami‘ at-Tirmidhi 2518"],
-["Part of the excellence of a person’s Islam is leaving what does not concern him.","Jami‘ at-Tirmidhi 2317"],
-["The strong person is not the one who overpowers others, but the one who controls himself when angry.","Sahih al-Bukhari 6114"],
-["Fear Allah wherever you are, follow a bad deed with a good one and it will erase it, and treat people with good character.","Jami‘ at-Tirmidhi 1987"],
-["The religion is sincere advice.","Sahih Muslim 55"],
-["True wealth is not having many possessions, but richness of the soul.","Sahih al-Bukhari 6446"],
-["Be in this world as if you were a stranger or a traveler.","Sahih al-Bukhari 6416"],
-["Modesty is a part of faith.","Sahih al-Bukhari 24"],
-["A good word is charity.","Sahih al-Bukhari 2989"],
-["Every act of goodness is charity.","Sahih Muslim 1005"],
-["A servant’s feet will not move on the Day of Resurrection until he is asked about his life and how he spent it, his knowledge and what he did with it, his wealth and how he earned and spent it, and his body and how he used it.","Jami‘ at-Tirmidhi 2417"],
-["Hasten to do good deeds before trials come like patches of a dark night.","Sahih Muslim 118"],
-["Do good deeds properly, sincerely and moderately, and know that none of you will be saved by his deeds alone.","Sahih al-Bukhari 6463"],
-["Whoever guides to something good will have a reward like the one who does it.","Sahih Muslim 1893"],
-["Whoever calls to guidance will have a reward like the rewards of those who follow him, without that reducing their rewards at all.","Sahih Muslim 2674"],
-["The best deed is prayer at its proper time, then kindness to parents.","Sahih al-Bukhari 527"],
-["Paradise is surrounded by hardships, and the Fire is surrounded by desires.","Sahih Muslim 2822"],
-["When Allah wants good for someone, He gives him understanding of the religion.","Sahih al-Bukhari 71"],
-["Whoever fulfills the need of his brother, Allah will fulfill his need.","Sahih al-Bukhari 2442"],
-["Cleanliness is half of faith.","Sahih Muslim 223"],
-["No one humbles himself for Allah except that Allah raises him.","Sahih Muslim 2588"],
-["The best of you are those with the best character.","Sahih al-Bukhari 3559"],
-["If you relied on Allah as He should be relied upon, He would provide for you as He provides for the birds: they leave hungry in the morning and return full.","Jami‘ at-Tirmidhi 2344"],
-["Whoever strives to be patient, Allah will make him patient; no one is given a gift better and wider than patience.","Sahih al-Bukhari 1469"],
-["The best remembrance is: La ilaha illallah, there is no god but Allah.","Jami‘ at-Tirmidhi 3383"],
-["Two words are light on the tongue, heavy on the scale, and beloved to the Most Merciful: SubhanAllahi wa bihamdihi, SubhanAllahil-‘Azim.","Sahih al-Bukhari 6406"],
-["Whoever sends blessings upon me once, Allah will send blessings upon him ten times.","Sahih Muslim 408"],
-["A person follows the religion of his close friend, so let each of you look at whom he befriends.","Sunan Abi Dawud 4833"]
-];
-let tick = 0, lastV = -1, lastH = -1;
-function nextVerse() { // one card alternating Qur’an verse / hadith, every 15 s
-  const isV = tick++ % 2 === 0, arr = isV ? VERSES : HADITH; let i;
-  do { i = Math.floor(Math.random() * arr.length); } while (i === (isV ? lastV : lastH));
-  if (isV) lastV = i; else lastH = i;
-  const box = $('#verseBox'); box.style.opacity = 0;
-  setTimeout(() => {
-    $('#verseTag').textContent = isV ? 'Qur’an' : 'Hadith';
-    $('#verseAr').textContent = isV ? arr[i][0] : ''; $('#verseAr').classList.toggle('hidden', !isV);
-    $('#verseEn').textContent = '“' + arr[i][isV ? 1 : 0] + '”';
-    $('#verseRef').textContent = arr[i][isV ? 2 : 1];
-    box.style.opacity = 1;
-  }, 400);
-}
-nextVerse(); setInterval(nextVerse, 15000);
 
 /* ================= Belief & daily verse ================= */
 const BELIEFS = [
@@ -603,7 +474,7 @@ function renderBelief() {
   const v = todaysVerse(belief);
   card.innerHTML = `<div class="flex items-start justify-between gap-2">
       <p class="text-xs uppercase tracking-wide text-indigo-600 dark:text-indigo-400 font-semibold">Daily verse · ${esc(beliefName(belief))}</p>
-      <button type="button" id="beliefGear" class="shrink-0 w-8 h-8 rounded-full bg-slate-100 dark:bg-neutral-800 text-base leading-none" aria-label="Change belief">⚙️</button>
+      <button type="button" id="beliefGear" class="shrink-0 w-8 h-8 rounded-full bg-slate-200 dark:bg-neutral-700 text-base leading-none" aria-label="Change belief">⚙️</button>
     </div>
     <p class="mt-3 text-base leading-relaxed">${v ? '“' + esc(v.text) + '”' : ''}</p>
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">${v ? esc(v.source) : ''}</p>`;
